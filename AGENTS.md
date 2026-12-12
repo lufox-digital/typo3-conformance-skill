@@ -19,7 +19,6 @@ typo3-conformance-skill/
 │   └── check.md                 # /check command definition
 ├── evals/                       # Skill evaluation tests
 ├── outputStyles/                # Report output formatting
-├── Build/                       # Build utilities
 ├── .github/workflows/           # CI (lint, tests, security, evals, harness, release, ...)
 ├── tests/                       # Behaviour tests for the shipped scripts
 ├── composer.json                # PHP package definition

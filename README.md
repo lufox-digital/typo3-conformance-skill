@@ -1300,7 +1300,7 @@ The commands for working on this repository are listed in [AGENTS.md](AGENTS.md#
 
 - the six check scripts under `skills/typo3-conformance/scripts/`: a conformant extension passes, and each defect they look for (missing files and directories, `$GLOBALS` access, `GeneralUtility::makeInstance()` outside tasks and form elements, missing `strict_types`, `array()`, a low test ratio, a grown PHPStan baseline, root PHP files) is reported with a non-zero exit code;
 - `check-conformance.sh` and `generate-report.sh`: relative and absolute target paths, rejected targets, the summary table and the action checklist of the written report;
-- `Build/Scripts/check-plugin-version.sh` and `scripts/verify-harness.sh`.
+- `scripts/verify-harness.sh`.
 
 A failure prints the test name and the failed assertion; most assertions include the script's output. CI runs the suite on every pull request and every push to `main` through [`.github/workflows/tests.yml`](.github/workflows/tests.yml). New or changed script behaviour needs a test in `tests/test_scripts.py` in the same pull request.
 
@@ -1308,7 +1308,7 @@ A failure prints the test name and the failed assertion; most assertions include
 
 ### Dependencies
 
-- **Scripts:** Bash and the standard tools `grep`, `find`, `awk`, `sed`, `tr` and `git`; `check-plugin-version.sh` also uses `python3`, and `scripts/verify-harness.sh` uses the `gh` CLI for one optional lookup when it is installed and reads `composer.json`, and `composer.lock` or `<vendor-dir>/composer/installed.json` where they exist, with the first of `jq`, `php` or `python3 -I` that is installed. Nothing is installed at run time.
+- **Scripts:** Bash and the standard tools `grep`, `find`, `awk`, `sed`, `tr` and `git`; `scripts/verify-harness.sh` uses the `gh` CLI for one optional lookup when it is installed and reads `composer.json`, and `composer.lock` or `<vendor-dir>/composer/installed.json` where they exist, with the first of `jq`, `php` or `python3 -I` that is installed. Nothing is installed at run time.
 - **Tests:** Python 3 standard library only.
 - **Composer:** `composer.json` requires `netresearch/composer-agent-skill-plugin`, which installs the skill into a PHP project. The constraint is `*`, and no `composer.lock` is committed, so the latest release is resolved at install time.
 - **Development tools:** the pre-commit hooks are pinned by `rev:` in `.pre-commit-config.yaml`. Renovate ([`renovate.json`](renovate.json), `config:recommended` with the pre-commit manager enabled) proposes updates for them.

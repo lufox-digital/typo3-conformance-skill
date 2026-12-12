@@ -575,34 +575,6 @@ class GenerateReportTest(TempDirTestCase):
         self.assertIn("**Total Score: 64/100**", lines)
 
 
-class PluginVersionTest(TempDirTestCase):
-    script = ROOT / "Build" / "Scripts" / "check-plugin-version.sh"
-
-    def make_repo(self, version: str) -> Path:
-        repo = self.tmp / "repo"
-        write(repo / ".claude-plugin" / "plugin.json", f'{{"version": "{version}"}}\n')
-        git(repo, "init", "-q")
-        git(repo, "add", ".")
-        git(repo, "commit", "-q", "-m", "init")
-        return repo
-
-    def test_untagged_head_passes(self) -> None:
-        repo = self.make_repo("1.2.3")
-        self.assertEqual(run(self.script, cwd=repo).returncode, 0)
-
-    def test_matching_tag_passes(self) -> None:
-        repo = self.make_repo("1.2.3")
-        git(repo, "tag", "v1.2.3")
-        self.assertEqual(run(self.script, cwd=repo).returncode, 0)
-
-    def test_mismatching_tag_fails(self) -> None:
-        repo = self.make_repo("1.2.3")
-        git(repo, "tag", "v1.2.4")
-        result = run(self.script, cwd=repo)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("(1.2.3) does not match any semver tag", result.stderr)
-
-
 class VerifyHarnessTest(TempDirTestCase):
     script = ROOT / "scripts" / "verify-harness.sh"
 

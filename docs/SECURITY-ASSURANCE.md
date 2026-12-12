@@ -13,7 +13,7 @@ This document states what users of the typo3-conformance skill can and cannot ex
 | Checkpoints | `skills/typo3-conformance/checkpoints.yaml` | No. Data read by an assessment runner. |
 | Check scripts | `skills/typo3-conformance/scripts/*.sh` | Yes. Bash, run by the user or the agent against an extension directory. |
 | Configuration templates | `skills/typo3-conformance/assets/` | No. Files a user copies into an extension (PHPStan, Rector, PHP-CS-Fixer, ESLint, Stylelint, TypoScript lint, composer-unused, a TER publish workflow). |
-| Repository tooling | `Build/Scripts/check-plugin-version.sh`, `Build/hooks/pre-push`, `scripts/verify-harness.sh`, `tests/test_scripts.py` | Yes, for maintainers and CI only. |
+| Repository tooling | `.pre-commit-config.yaml`, `scripts/verify-harness.sh`, `tests/test_scripts.py` | Yes, for maintainers and CI only. |
 
 ## Security requirements
 
@@ -51,7 +51,7 @@ Boundary 1 lies between the scripts and the analysed extension: extension conten
 ### 3. Delivered content is the reviewed content
 
 - Releases are built by `.github/workflows/release.yml`, which calls the `netresearch/skill-repo-skill` release workflow with `id-token: write` and `attestations: write`. That workflow signs `SHA256SUMS.txt` keyless with `cosign sign-blob` and attests the release archives and checksums with `actions/attest-build-provenance`.
-- `Build/hooks/pre-push` runs `Build/Scripts/check-plugin-version.sh`, which refuses a push where a semver tag at `HEAD` disagrees with the version in `.claude-plugin/plugin.json`. The shared Skill Validation job checks that `SKILL.md`, `plugin.json` and `.claude-plugin/plugin.json` carry the same version.
+- The release workflow stops before it builds or publishes anything when the tag differs from the version in `.claude-plugin/plugin.json`. The shared Skill Validation job checks that `SKILL.md`, `plugin.json` and `.claude-plugin/plugin.json` carry the same version.
 - `.github/workflows/scorecard.yml` runs OpenSSF Scorecard on `main` and weekly.
 
 ### 4. Changes pass automated checks
