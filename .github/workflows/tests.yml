@@ -3,7 +3,7 @@
 name: Skill Tests
 
 # Runs tests/test_scripts.py, the behaviour tests for the shipped shell
-# scripts (skills/typo3-conformance/scripts/*.sh, Build/Scripts/ and
+# scripts (skills/typo3-conformance/scripts/*.sh and
 # scripts/verify-harness.sh), through the skill-repo-skill tests reusable.
 # The suite is stdlib-only Python; the reusable runs it with python3 and fails
 # the job when it exits non-zero. require_tests makes the job fail if the glob
