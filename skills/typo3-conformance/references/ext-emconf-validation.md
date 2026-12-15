@@ -362,7 +362,7 @@ Before you call a version in a third-party extension's range missing or wrong, r
 Packagist and TER do not hold the same versions:
 
 ```bash
-# Composer package name: versions Composer can install
+# Composer package name: tagged releases; for branches (dev-main) read <package>~dev.json the same way
 curl -sS --fail "https://repo.packagist.org/p2/<vendor>/<package>.json" | jq -r '.packages[][].version'
 # Extension key: versions in TER
 curl -sS --fail "https://extensions.typo3.org/api/v1/extension/<extension_key>/versions" \
@@ -376,11 +376,12 @@ the key from the extension's `composer.json` (`name`, `extra.typo3/cms.extension
 returns 404.
 
 The lists differ in both directions. One cause of a version that only TER has: Packagist skips a tag when
-`version` in its `composer.json` differs from the tag name.
+`version` in its `composer.json` is another version than the tag (`v1.0.0` and `1.0.0` are the same version).
 
 - **`ext_emconf.php`:** a TER version is a valid bound, also when Packagist lacks it.
-- **`composer.json`:** only a Packagist version can be installed. A constraint that only a TER version satisfies
-  does not resolve, although TER shows `composer require …` in `download.composer` for that version too.
+- **`composer.json`:** Composer does not read TER. A constraint that only a TER version satisfies does not
+  resolve from Packagist, although TER shows `composer require …` in `download.composer` for that version too.
+  It resolves only when the root project configures another repository (VCS, Composer, package) that has it.
 
 ---
 
