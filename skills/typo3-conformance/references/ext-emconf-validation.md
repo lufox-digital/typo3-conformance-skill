@@ -356,6 +356,32 @@ grep -A 5 "'depends' =>" ext_emconf.php | grep -q "'php'" && echo "✅ PHP depen
 'php' => '8.3.0-8.5.99',  // For v14 only
 ```
 
+### Versions of another extension
+
+Before you call a version in a third-party extension's range missing or wrong, read both registries.
+Packagist and TER do not hold the same versions:
+
+```bash
+# Composer package name: versions Composer can install
+curl -sS --fail "https://repo.packagist.org/p2/<vendor>/<package>.json" | jq -r '.packages[][].version'
+# Extension key: versions in TER
+curl -sS --fail "https://extensions.typo3.org/api/v1/extension/<extension_key>/versions" \
+  | jq -r '.[][] | [.number, .dependencies.typo3, .dependencies.php] | @tsv'
+```
+
+The TER answer is an array that contains the array of versions, hence `.[][]`. Each entry has `number`,
+`state`, `typo3_versions` (majors, e.g. `[12,13,14]`), `dependencies` (the range per key, e.g.
+`"typo3": ">=12.0.0 <=14.99.99"`) and `download`. An unknown key returns HTTP 404. Take the package name and
+the key from the extension's `composer.json` (`name`, `extra.typo3/cms.extension-key`); a guessed name also
+returns 404.
+
+The lists differ in both directions. One cause of a version that only TER has: Packagist skips a tag when
+`version` in its `composer.json` differs from the tag name.
+
+- **`ext_emconf.php`:** a TER version is a valid bound, also when Packagist lacks it.
+- **`composer.json`:** only a Packagist version can be installed. A constraint that only a TER version satisfies
+  does not resolve, although TER shows `composer require …` in `download.composer` for that version too.
+
 ---
 
 ## Synchronization with composer.json

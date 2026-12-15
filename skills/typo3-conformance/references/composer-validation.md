@@ -428,7 +428,7 @@ exit $ERRORS
 
 ## Best Practices
 
-1. **Packagist Publication:** Publishing to Packagist makes extensions available in TYPO3 Extension Repository automatically
+1. **Packagist Publication:** Packagist and the TYPO3 Extension Repository (TER) are separate registries; publishing to one does not publish to the other, and their version lists can differ (see `ext-emconf-validation.md`, "Versions of another extension")
 2. **Documentation Rendering:** `composer.json` is **REQUIRED** for extensions with documentation on docs.typo3.org
 3. **Version Constraint Strategy:**
    - Use `^` for flexible upper bounds
