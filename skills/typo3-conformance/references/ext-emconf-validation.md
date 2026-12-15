@@ -356,6 +356,37 @@ grep -A 5 "'depends' =>" ext_emconf.php | grep -q "'php'" && echo "✅ PHP depen
 'php' => '8.3.0-8.5.99',  // For v14 only
 ```
 
+### Versions of another extension
+
+Before you call a version in a third-party extension's range missing or wrong, read both registries.
+Packagist and TER do not hold the same versions:
+
+```bash
+# Composer package name: tagged releases; for branches (dev-main) read <package>~dev.json the same way
+curl -sS --fail "https://repo.packagist.org/p2/<vendor>/<package>.json" | jq -r '.packages[][].version'
+# Extension key: versions in TER
+curl -sS --fail "https://extensions.typo3.org/api/v1/extension/<extension_key>/versions" \
+  | jq -r '.[][] | [.number, .review_state, .dependencies.typo3, .dependencies.php] | @tsv'
+```
+
+The TER answer is an array that contains the array of versions, hence `.[][]`. Each entry has `number`,
+`state`, `typo3_versions` (majors, e.g. `[12,13,14]`), `dependencies` (the range per key, e.g.
+`"typo3": ">=12.0.0 <=14.99.99"`), `download` and `review_state`: 0, -1 (insecure) or -2 (outdated). An
+unknown key returns HTTP 404. Take the package name and
+the key from the extension's `composer.json` (`name`, `extra.typo3/cms.extension-key`); a guessed name also
+returns 404.
+
+The lists differ in both directions. One cause of a version that only TER has: Packagist skips a tag when
+`version` in its `composer.json` is another version than the tag (`v1.0.0` and `1.0.0` are the same version).
+
+- **`ext_emconf.php`:** a TER version with `review_state` 0 is a valid bound, also when Packagist lacks it. The
+  Extension Manager ignores versions below 0 when it resolves a dependency (13.4.42 and 14.3.14), so a range
+  that holds only such versions cannot be installed from TER.
+- **`composer.json`:** Composer does not read TER. A constraint that only a TER version satisfies does not
+  resolve from Packagist, although TER can show `composer require …` in `download.composer` for that version (the field can also be
+  empty).
+  It resolves only when the root project configures another repository (VCS, Composer, package) that has it.
+
 ---
 
 ## Synchronization with composer.json
