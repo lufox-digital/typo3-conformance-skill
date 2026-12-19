@@ -30,6 +30,11 @@
       "should_trigger": true
     },
     {
+      "query": "I'm adding PHP 8.6 support to our extension and composer.json is done. What else has to change so nothing stays capped at 8.5?",
+      "should_trigger": true,
+      "note": "a PHP-version change; the Rector config is the place such a change misses"
+    },
+    {
       "query": "Tag 2.4.2, write the notes and get everything ready to publish, but do not push.",
       "should_trigger": false,
       "note": "github-release owns this; conformance answering it would be a false positive"
