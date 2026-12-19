@@ -442,7 +442,8 @@ When the PHP versions an extension supports change (a PHP release added or dropp
 | `runTests.sh` | the `PHP_VERSION` validation regex, the `-p` help line and the one-line-per-version list below it name every supported version; the `PHP_VERSION=` default stays the floor (see `runtests-validation.md`) | regex alternation and help list both run from 8.2 to 8.6 |
 | Rector config | `ExtEmConfRector::PHP_VERSION_CONSTRAINT` in the file the `rector --config` call names, usually `Build/rector/config.php`, `Build/rector/rector.php`, `Build/rector.php` or `rector.php` | `'8.2.0-8.6.99'`, the same string as `ext_emconf.php` |
 | Documentation | PHP requirements in `README.md` and `Documentation/` | the same range in prose |
-| Floor only | Rector `->withPhpVersion(PhpVersion::PHP_82)`, `->phpVersion(…)`, `UP_TO_PHP_82` or `withPhpSets(php82: true)`; PHPStan `phpVersion: 80200`; `config.platform.php` in `composer.json` | all name the floor, so they change only when the floor changes |
+| PHPStan | `phpVersion` in each `phpstan*.neon`: a single value (`80200`) names the floor; the `min`/`max` form (PHPStan 2.0 and later) carries the ceiling in `max` | `phpVersion: 80200`, or `min: 80200` and `max: 80600` |
+| Floor only | Rector `->withPhpVersion(PhpVersion::PHP_82)`, `->phpVersion(…)`, `UP_TO_PHP_82` or `withPhpSets(php82: true)`; `config.platform.php` in `composer.json` | all name the floor, so they change only when the floor changes |
 
 The Rector entry is the one a PHP-version change misses. When the config registers `ExtEmConfRector` with `TYPO3_VERSION_CONSTRAINT` set and its paths include `ext_emconf.php`, every Rector run replaces the value of an existing `php` key under `constraints.depends` with `PHP_VERSION_CONSTRAINT`; with `PHP_VERSION_CONSTRAINT` absent, it writes `''` (ssch/typo3-rector v3.19.0, `rules/CodeQuality/General/ExtEmConfRector.php`). A ceiling raised in `ext_emconf.php` but not in the Rector config is reverted by the next `rector process`. Configure the full range there, not only the new ceiling. The shipped template is `assets/Build/rector/rector.php`. Measured: a pull request adding PHP 8.6 to an extension changed `composer.json` and left `PHP_VERSION_CONSTRAINT` at `'8.1.0-8.5.99'`; only a later review found it.
 
@@ -451,7 +452,7 @@ An `ext_emconf.php` without a `php` key under `constraints.depends` needs no cha
 ```bash
 jq -r '.require.php' composer.json
 grep -oP "['\"]php['\"]\s*=>\s*['\"]\K[^'\"]+" ext_emconf.php || echo "ext_emconf.php: no php key"
-grep -rnE 'PHP_VERSION_CONSTRAINT|withPhpVersion|->phpVersion\(|UP_TO_PHP_|withPhpSets\(|phpVersion:' Build/ rector.php phpstan*.neon 2>/dev/null || true
+grep -rnE -A2 'PHP_VERSION_CONSTRAINT|withPhpVersion|->phpVersion\(|UP_TO_PHP_|withPhpSets\(|phpVersion:' Build/ rector.php phpstan*.neon 2>/dev/null || true  # -A2 shows a PHPStan min/max pair
 jq -r '.config.platform.php // empty' composer.json
 grep -rniE -A6 'php-version|php_version|php:' .github/workflows/ .gitlab-ci.yml .gitlab/ 2>/dev/null || true  # read the list under each hit
 grep -nE '^PHP_VERSION=|PHP_VERSION\} =~' Build/Scripts/runTests.sh 2>/dev/null || true
