@@ -449,15 +449,18 @@ The Rector entry is the one a PHP-version change misses. When the config registe
 
 An `ext_emconf.php` without a `php` key under `constraints.depends` needs no change for the PHP-version update: `ExtEmConfRector` rewrites only a `php` key that exists and adds none. Whether the key belongs there is the separate check in the Required Fields Checklist below.
 
+The commands below list candidate lines; they do not replace the table. Open each file the table names and read the whole block around every hit.
+
 ```bash
 jq -r '.require.php' composer.json
-grep -oP "['\"]php['\"]\s*=>\s*['\"]\K[^'\"]+" ext_emconf.php || echo "ext_emconf.php: no php key"
-grep -rnE -A2 'PHP_VERSION_CONSTRAINT|withPhpVersion|->phpVersion\(|UP_TO_PHP_|withPhpSets\(|phpVersion:' Build/ rector.php phpstan*.neon* 2>/dev/null || true  # -A2 shows a PHPStan min/max pair
+php -r '$_EXTKEY = "x"; include "ext_emconf.php"; echo $EM_CONF["x"]["constraints"]["depends"]["php"] ?? "ext_emconf.php: no php key", PHP_EOL;'
+grep -rnE -A4 'PHP_VERSION_CONSTRAINT|withPhpVersion|->phpVersion\(|UP_TO_PHP_|withPhpSets\(|phpVersion:' Build/ rector.php phpstan*.neon* 2>/dev/null || true  # a PHPStan min/max pair follows phpVersion:
 jq -r '.config.platform.php // empty' composer.json
+grep -nE -A3 '^include:' .gitlab-ci.yml 2>/dev/null || true  # search every local file listed here too
 grep -rniE -A6 'php-version|php_version|php:' .github/workflows/ .gitlab-ci.yml .gitlab/ 2>/dev/null || true  # read the list under each hit
 grep -nE '^PHP_VERSION=|PHP_VERSION\} =~' Build/Scripts/runTests.sh 2>/dev/null || true
 grep -nE -A7 '^ *-p <' Build/Scripts/runTests.sh 2>/dev/null || true  # help line plus the per-version list
-grep -rniE 'php *[0-9]\.[0-9]' README.md Documentation/ 2>/dev/null || true
+grep -rniE 'php[^0-9]{0,20}[0-9]\.[0-9]' README.md Documentation/ 2>/dev/null || true  # also "PHP >= 8.2" and table rows
 ```
 
 ---
