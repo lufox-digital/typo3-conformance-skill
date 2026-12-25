@@ -33,13 +33,16 @@
 
 ```php
 // rector.php - CORRECT for dual v12+v13
-$rectorConfig->sets([
-    LevelSetList::UP_TO_PHP_82,
-    Typo3LevelSetList::UP_TO_TYPO3_12,  // NOT UP_TO_TYPO3_13!
-    Typo3SetList::CODE_QUALITY,
-    Typo3SetList::GENERAL,
-]);
+return RectorConfig::configure()
+    ->withPhpSets(php82: true)
+    ->withSets([
+        Typo3LevelSetList::UP_TO_TYPO3_12,  // NOT UP_TO_TYPO3_13!
+        Typo3SetList::CODE_QUALITY,
+        Typo3SetList::GENERAL,
+    ]);
 ```
+
+Load the PHP rules with `withPhpSets()`, never with `LevelSetList::UP_TO_PHP_*`. From Rector 2.9.7 on, every one of these constants points to an empty set: the run passes, prints only the warning `The "LevelSetList::UP_TO_PHP_*" sets are deprecated and no longer contain any rules`, and checks no PHP rule. A config written as a closure (`static function (RectorConfig $rectorConfig)`) loads them with `(RectorConfig::configure()->withPhpSets(php82: true))($rectorConfig);`.
 
 **Reason**: `UP_TO_TYPO3_13` introduces v13-only APIs that break v12 compatibility.
 
