@@ -46,12 +46,13 @@ The `ext_emconf.php` range is a single min–max span, so `13.4.0-14.3.99` still
 
 ```php
 // rector.php - DUAL v13+v14
-$rectorConfig->sets([
-    LevelSetList::UP_TO_PHP_82,
-    Typo3LevelSetList::UP_TO_TYPO3_13, // NOT UP_TO_TYPO3_14
-    Typo3SetList::CODE_QUALITY,
-    Typo3SetList::GENERAL,
-]);
+return RectorConfig::configure()
+    ->withPhpSets(php82: true) // LevelSetList::UP_TO_PHP_* is empty from Rector 2.9.7 on
+    ->withSets([
+        Typo3LevelSetList::UP_TO_TYPO3_13, // NOT UP_TO_TYPO3_14
+        Typo3SetList::CODE_QUALITY,
+        Typo3SetList::GENERAL,
+    ]);
 ```
 
 **Reason:** `UP_TO_TYPO3_14` applies the v14 Fluid 5 strict-typing + FAL strict-typing + `HashService` removal rules that would break v13. Use the v14 rule set on a dedicated v14-only branch.
