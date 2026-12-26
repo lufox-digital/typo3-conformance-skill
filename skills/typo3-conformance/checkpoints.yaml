@@ -408,8 +408,10 @@ mechanical:
   # Admin Tools > Settings. TYPO3 12.4 to 14.3 splits the comment line at every
   # ";" and drops each part without the key cat, type or label; a second part
   # with one of these keys replaces the first
-  # (AstConstantCommentVisitor::parseNodeComment()). A comment without a setting
-  # directly below it is not shown at all and is not reported.
+  # (AstConstantCommentVisitor::parseNodeComment()). At the top level, a comment
+  # without a setting directly below it is not shown and is not reported. In a
+  # { } block, TYPO3 can attach such a comment to the next setting; this check
+  # does not find that case.
   # Calibration: retire when TYPO3 reads the label up to the end of the line.
   # Passes when php is not available.
   - id: TC-195
