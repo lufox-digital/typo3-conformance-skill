@@ -24,6 +24,9 @@ ENV = {
     **os.environ,
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
+    # The temporary directory can lie inside another repository. Git stops there,
+    # so a test directory that is no repository stays none.
+    "GIT_CEILING_DIRECTORIES": tempfile.gettempdir(),
     "GIT_AUTHOR_NAME": "Test",
     "GIT_AUTHOR_EMAIL": "test@example.invalid",
     "GIT_COMMITTER_NAME": "Test",
