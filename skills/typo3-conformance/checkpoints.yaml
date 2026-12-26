@@ -404,6 +404,21 @@ mechanical:
     severity: warning
     desc: "The extension title should name neither the vendor nor TYPO3: TER, Packagist and GitHub show the vendor, and TYPO3 is the context"
 
+  # Predicts: a setting whose description ends in the middle of a sentence in
+  # Admin Tools > Settings. TYPO3 12.4 to 14.3 splits the comment line at every
+  # ";" and drops each part without the key cat, type or label; a second part
+  # with one of these keys replaces the first
+  # (AstConstantCommentVisitor::parseNodeComment()).
+  # Calibration: retire when TYPO3 reads the label up to the end of the line.
+  # Passes when php is not available.
+  - id: TC-195
+    type: command
+    pattern: |
+      command -v php >/dev/null || exit 0
+      php -r 'if (!is_file("ext_conf_template.txt")) exit(0); $bad = 0; foreach (file("ext_conf_template.txt", FILE_IGNORE_NEW_LINES) as $i => $line) { if (preg_match("~^\s*(?:#|//)[#/]*(.*)$~", $line, $m) !== 1) continue; $seen = []; $lost = ""; foreach (explode(";", $m[1]) as $part) { $pair = explode("=", $part, 2); $key = strtolower(trim($pair[0])); if (count($pair) === 2 && in_array($key, ["cat", "type", "label"], true) && !isset($seen[$key])) { $seen[$key] = true; } elseif (isset($seen["label"]) && $lost === "") { $lost = trim($part); } } if ($lost !== "") { $bad = 1; echo "ext_conf_template.txt:", $i + 1, ": not shown: ", $lost, "\n"; } } exit($bad);'
+    severity: warning
+    desc: "A label in ext_conf_template.txt must not contain ';': TYPO3 does not show the text after it and gives no message"
+
   - id: TC-26
     type: regex
     target: composer.json
