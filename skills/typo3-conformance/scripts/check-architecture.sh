@@ -189,7 +189,7 @@ if [ -f "Configuration/RequestMiddlewares.php" ]; then
     if ! command -v php >/dev/null 2>&1; then
         echo "  - ℹ️  Order of site resolver and eID handler not checked (php not found)"
     elif ! eid_first=$(php "${SCRIPT_DIR}/lib/eid-before-site.php" Configuration/RequestMiddlewares.php 2>/dev/null); then
-        echo "  - ⚠️  Order of site resolver and eID handler not checked (needs PHP 8 and a readable file)"
+        echo "  - ⚠️  Order of site resolver and eID handler not checked (needs PHP 8 and a file with string literals as keys and anchors of the frontend stack)"
     elif [ -n "$eid_first" ]; then
         while IFS=$'\t' read -r middleware anchor; do
             echo "  - ⚠️  ${middleware} moves the eID handler in front of the site resolver"

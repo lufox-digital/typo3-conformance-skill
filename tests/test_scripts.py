@@ -402,6 +402,10 @@ class ArchitectureTest(TempDirTestCase):
             ([site, eid], [normalized], False),
             ([eid], [site], False),
             ([eid], [token], False),
+            # Without EXT:redirects; with it TYPO3 reports a dependency cycle.
+            ([eid], ["typo3/cms-frontend/base-redirect-resolver"], False),
+            ([eid], ["typo3/cms-frontend/static-route-resolver"], False),
+            ([eid], ["typo3/cms-frontend/csp-report"], False),
             ([site], [normalized], False),
             ([], [site], False),
             ([], [eid], False),
@@ -425,11 +429,56 @@ class ArchitectureTest(TempDirTestCase):
 
     def test_middleware_file_is_read_and_not_executed(self) -> None:
         marker = self.tmp / "executed"
+        declaration = "declare(strict_types=1);\n"
+        self.assertEqual(PASSKEYS_BE_1_2_0.count(declaration), 1)
         output = self.middleware_lines(
-            f"<?php touch('{marker}');\n" + PASSKEYS_BE_1_2_0.removeprefix("<?php")
+            PASSKEYS_BE_1_2_0.replace(declaration, f"{declaration}touch('{marker}');\n")
         )
         self.assertIn("related-origins-document moves the eID", output)
         self.assertFalse(marker.exists())
+
+    def test_anchors_that_are_no_literals_are_not_checked(self) -> None:
+        entry = "'vendor/demo' => ['target' => X::class, 'before' => %s]"
+        for frontend in (
+            "[" + entry % "[$eid]" + "]",
+            "[" + entry % "$anchors" + "]",
+            "[" + entry % "['typo3/cms-frontend/' . 'eid']" + "]",
+            "[" + entry % "['typo3/cms-frontend/eid'], ...$after" + "]",
+            "[X::class => ['before' => ['typo3/cms-frontend/eid']]]",
+            "$frontend",
+        ):
+            with self.subTest(frontend=frontend):
+                output = self.middleware_lines(
+                    f"<?php return ['frontend' => {frontend}];"
+                )
+                self.assertIn("eID handler not checked", output)
+                self.assertNotIn("moves the eID", output)
+
+    def test_variables_in_the_backend_stack_do_not_stop_the_check(self) -> None:
+        # As in nr_passkeys_be 1.4.1.
+        output = self.middleware_lines(
+            PASSKEYS_BE_1_2_0.replace(
+                "return [",
+                "return ['backend' => ['vendor/demo' => ['target' => X::class,"
+                " 'before' => [$coreAuthentication]]],",
+            )
+        )
+        self.assertIn("related-origins-document moves the eID", output)
+
+    def test_middleware_file_that_php_cannot_parse_is_not_checked(self) -> None:
+        output = self.middleware_lines("<?php return ['frontend' => [;")
+        self.assertIn("eID handler not checked", output)
+        self.assertNotIn("No middleware moves", output)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_unreadable_middleware_file_is_not_checked(self) -> None:
+        ext = make_extension(self.tmp / "ext")
+        configuration = ext / "Configuration" / "RequestMiddlewares.php"
+        write(configuration, PASSKEYS_BE_1_2_0)
+        configuration.chmod(0)
+        output = run(self.script, str(ext), cwd=self.tmp).stdout
+        self.assertIn("eID handler not checked", output)
+        self.assertNotIn("No middleware moves", output)
 
     def test_make_instance_is_allowed_only_in_tasks_and_form_elements(self) -> None:
         ext = make_extension(self.tmp / "ext")

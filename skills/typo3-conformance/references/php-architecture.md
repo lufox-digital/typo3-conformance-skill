@@ -733,8 +733,12 @@ middlewares of the Core and one of an extension:
 ```
 
 `scripts/check-architecture.sh` warns about the two wrong forms. It reads
-`Configuration/RequestMiddlewares.php` without executing it, so it does not see an
-anchor that stands in a variable, a constant or a spread array.
+`Configuration/RequestMiddlewares.php` without executing it and says "not checked"
+when a key or an anchor of the frontend stack is no string literal, such as a
+variable, a constant or a spread array. It reads only entries inside a literal
+`'frontend' => [...]`. For a stack that is assigned step by step, spread at the top
+level or loaded from another file, a ✅ proves nothing; compare the sorted stack
+instead.
 
 An anchor can also turn around other middlewares that have no declared order, in
 the backend stack too. To see it, compare the sorted stack with and without the
