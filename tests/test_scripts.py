@@ -48,6 +48,26 @@ final class DemoController
 }
 """
 
+# The frontend stack of nr_passkeys_be 1.2.0, as released.
+PASSKEYS_BE_1_2_0 = """<?php
+declare(strict_types=1);
+use Netresearch\\NrPasskeysBe\\Middleware\\RelatedOriginsDocument;
+
+$coreAuthentication = 'typo3/cms-backend/authentication';
+
+return [
+    'frontend' => [
+        // Answers /.well-known/webauthn on the rpId host (WebAuthn related
+        // origin requests) before any site or page handling.
+        'netresearch/nr-passkeys-be/related-origins-document' => [
+            'target' => RelatedOriginsDocument::class,
+            'after'  => ['typo3/cms-core/normalized-params-attribute'],
+            'before' => ['typo3/cms-frontend/eid'],
+        ],
+    ],
+];
+"""
+
 BASELINE = """parameters:
     ignoreErrors:
         -
@@ -342,6 +362,74 @@ class ArchitectureTest(TempDirTestCase):
         result = run(self.script, str(ext), cwd=self.tmp)
         self.assertEqual(result.returncode, 1)
         self.assertIn("1 instances of $GLOBALS access found", result.stdout)
+
+    def middleware_lines(self, configuration: str) -> str:
+        ext = make_extension(Path(tempfile.mkdtemp(dir=self.tmp)) / "ext")
+        write(ext / "Configuration" / "RequestMiddlewares.php", configuration)
+        result = run(self.script, str(ext), cwd=self.tmp)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        return result.stdout
+
+    def test_middleware_before_eid_only_is_reported(self) -> None:
+        # nr_passkeys_be 1.2.0 to 1.4.0: passkey login over eID answered 500.
+        output = self.middleware_lines(PASSKEYS_BE_1_2_0)
+        self.assertIn(
+            "netresearch/nr-passkeys-be/related-origins-document moves the eID"
+            " handler in front of the site resolver",
+            output,
+        )
+        self.assertIn("Name typo3/cms-frontend/site too", output)
+
+    def test_advice_for_a_middleware_between_eid_and_site(self) -> None:
+        output = self.middleware_lines(
+            "<?php return ['frontend' => ['vendor/demo' => ['target' => 'X',"
+            " 'after' => ['typo3/cms-frontend/eid'],"
+            " 'before' => ['typo3/cms-frontend/site']]]];"
+        )
+        self.assertIn('Remove typo3/cms-frontend/eid from "after"', output)
+        self.assertNotIn("Name typo3/cms-frontend/site too", output)
+
+    def test_middleware_order_follows_the_typo3_sorter(self) -> None:
+        # Expected values: the DependencyOrderingService of TYPO3 13.4.42 and
+        # 14.3.14 with the middlewares of the Core and one with these anchors.
+        eid, site = "typo3/cms-frontend/eid", "typo3/cms-frontend/site"
+        normalized = "typo3/cms-core/normalized-params-attribute"
+        token = "typo3/cms-core/request-token-middleware"
+        for before, after, eid_first in (
+            ([eid], [], True),
+            ([eid], [normalized], True),
+            ([site], [eid], True),
+            ([site, eid], [normalized], False),
+            ([eid], [site], False),
+            ([eid], [token], False),
+            ([site], [normalized], False),
+            ([], [site], False),
+            ([], [eid], False),
+            (["typo3/cms-frontend/page-resolver"], [eid], False),
+        ):
+            with self.subTest(before=before, after=after):
+                output = self.middleware_lines(
+                    "<?php return ['frontend' => ['vendor/demo' => ['target' => 'X',"
+                    f" 'before' => {before!r}, 'after' => {after!r}]]];"
+                )
+                self.assertEqual(
+                    "vendor/demo moves the eID handler" in output, eid_first
+                )
+                self.assertEqual("No middleware moves the eID" in output, not eid_first)
+
+    def test_middleware_of_the_backend_stack_is_not_judged(self) -> None:
+        output = self.middleware_lines(
+            PASSKEYS_BE_1_2_0.replace("'frontend' =>", "'backend' =>")
+        )
+        self.assertIn("No middleware moves the eID", output)
+
+    def test_middleware_file_is_read_and_not_executed(self) -> None:
+        marker = self.tmp / "executed"
+        output = self.middleware_lines(
+            f"<?php touch('{marker}');\n" + PASSKEYS_BE_1_2_0.removeprefix("<?php")
+        )
+        self.assertIn("related-origins-document moves the eID", output)
+        self.assertFalse(marker.exists())
 
     def test_make_instance_is_allowed_only_in_tasks_and_form_elements(self) -> None:
         ext = make_extension(self.tmp / "ext")

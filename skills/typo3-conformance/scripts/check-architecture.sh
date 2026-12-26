@@ -10,6 +10,7 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${1:-.}"
 cd "${PROJECT_DIR}"
 
@@ -181,6 +182,26 @@ if [ -f "Configuration/RequestMiddlewares.php" ]; then
     middleware_count=$(find Classes/ -path "*/Middleware/*.php" 2>/dev/null | wc -l)
     if [ "$middleware_count" -gt 0 ]; then
         echo "  - ✅ ${middleware_count} middleware classes found"
+    fi
+
+    # TYPO3 declares no order between its site resolver and its eID handler, so
+    # an extension can turn it around; eID scripts then get no site.
+    if ! command -v php >/dev/null 2>&1; then
+        echo "  - ℹ️  Order of site resolver and eID handler not checked (php not found)"
+    elif ! eid_first=$(php "${SCRIPT_DIR}/lib/eid-before-site.php" Configuration/RequestMiddlewares.php 2>/dev/null); then
+        echo "  - ⚠️  Order of site resolver and eID handler not checked (needs PHP 8 and a readable file)"
+    elif [ -n "$eid_first" ]; then
+        while IFS=$'\t' read -r middleware anchor; do
+            echo "  - ⚠️  ${middleware} moves the eID handler in front of the site resolver"
+            if [ "$anchor" = "before-eid" ]; then
+                echo "    - Name typo3/cms-frontend/site too: in \"before\" to run in front of both, in \"after\" to run between them"
+            else
+                echo "    - Remove typo3/cms-frontend/eid from \"after\" or typo3/cms-frontend/site from \"before\""
+            fi
+        done <<<"$eid_first"
+        echo "  - eID scripts then run without the request attribute \"site\""
+    else
+        echo "  - ✅ No middleware moves the eID handler in front of the site resolver"
     fi
 else
     echo "- ℹ️  No Configuration/RequestMiddlewares.php (not using custom middleware)"
