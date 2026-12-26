@@ -769,9 +769,9 @@ class CutSettingLabelTest(TempDirTestCase):
         self.assertIn("not shown: type=1 caches all", result.stdout)
 
     def test_known_key_without_a_value_fails(self) -> None:
-        result = self.check("# cat=a; type=string; label=Show the icon; label\nx = 0\n")
+        result = self.check("# cat=a; label=Show the title; type\nx = 0\n")
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("not shown: label", result.stdout)
+        self.assertIn("not shown: type", result.stdout)
 
     def test_every_cut_label_is_named(self) -> None:
         line = "  // cat=a; type=string; label=A: b; c\n  x = 1\n"
