@@ -245,6 +245,22 @@ Defines extension configuration options in Admin Tools > Settings module.
 optionName = defaultValue
 ```
 
+### No semicolon in a label
+
+TYPO3 splits the comment line at every `;` and keeps only the parts with the key `cat`, `type` or `label`. The text of a label after a `;` is dropped without a message, so Admin Tools > Settings shows a description that ends in the middle. Text after a `;` that starts with one of the three keys, for example `; type=1 caches every page`, replaces the earlier value of that key (`AstConstantCommentVisitor::parseNodeComment()`, read in TYPO3 12.4.45, 13.4.42 and 14.3.14).
+
+```
+# ❌ The settings form ends after "table.field"
+# cat=basic; type=string; label=Fields: Comma-separated list of table.field; empty switches the button off
+fields = default
+
+# ✅ Two sentences
+# cat=basic; type=string; label=Fields: Comma-separated list of table.field. Leave empty to switch the button off.
+fields = default
+```
+
+A label from a language file (`label=LLL:EXT:…`) can hold a `;`, because only the reference is in the comment line. Checkpoint TC-195 finds a cut label.
+
 ### Field Types
 
 | Type | Purpose | Example |

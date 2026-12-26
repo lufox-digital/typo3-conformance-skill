@@ -11,6 +11,7 @@ lines it prints. Standard library only; run with ``python3 tests/test_scripts.py
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "skills" / "typo3-conformance" / "scripts"
+CHECKPOINTS = ROOT / "skills" / "typo3-conformance" / "checkpoints.yaml"
 
 # Isolate git from the developer's configuration (signing, hooks, templates).
 ENV = {
@@ -713,6 +715,93 @@ class GenerateReportTest(TempDirTestCase):
         self.assertEqual(lines[header + 7], "| Baseline Hygiene | 0/10 | ⚠️  Issues |")
         self.assertEqual(lines[header + 8], "| **TOTAL** | **64/100** | ✅ Good |")
         self.assertIn("**Total Score: 64/100**", lines)
+
+
+# The setting of t3_cowriter 3.28.12 whose description TYPO3 cut, as released.
+COWRITER_3_28_12 = """# cat=Field suggestions; type=string; label=Fields with the AI "Suggest" button: Comma-separated list of table.field. "default" stands for the built-in set (page title, navigation title, subtitle, abstract, SEO title, description, keywords, Open Graph and X title and description, URL segment, content element header and subheader); for example "default,tx_news_domain_model_news.teaser". A field that does not exist in the TCA is skipped (the SEO fields need EXT:seo), and only plain text fields get the button. Leave empty to switch the button off.
+fieldSuggestionFields = default
+"""
+
+
+def checkpoint_command(checkpoint_id: str) -> str:
+    """Return the command of a checkpoint, read from its ``pattern: |`` block."""
+    text = CHECKPOINTS.read_text(encoding="utf-8")
+    entry = text.split(f"  - id: {checkpoint_id}\n", 1)[1]
+    lines = []
+    for line in entry.split("    pattern: |\n", 1)[1].splitlines():
+        if not line.startswith("      "):
+            break
+        lines.append(line[6:])
+    return "\n".join(lines)
+
+
+@unittest.skipUnless(shutil.which("php"), "the checkpoint needs php")
+class CutSettingLabelTest(TempDirTestCase):
+    """Checkpoint TC-195: text of a label that TYPO3 drops after a semicolon."""
+
+    def check(self, template: str | None) -> subprocess.CompletedProcess[str]:
+        if template is not None:
+            write(self.tmp / "ext_conf_template.txt", template)
+        script = self.tmp / "checkpoint.sh"
+        write(script, checkpoint_command("TC-195"))
+        return run(script, cwd=self.tmp)
+
+    def test_released_label_with_semicolon_fails(self) -> None:
+        result = self.check(COWRITER_3_28_12)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(
+            'ext_conf_template.txt:1: not shown: for example "default,', result.stdout
+        )
+
+    def test_text_that_looks_like_an_unknown_key_fails(self) -> None:
+        result = self.check(
+            "# cat=a; type=string; label=Mode: off; mode=1 is on\nm = 0\n"
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("not shown: mode=1 is on", result.stdout)
+
+    def test_text_that_starts_with_a_used_key_fails(self) -> None:
+        # TYPO3 reads "1 caches all" as the type of the setting.
+        result = self.check(
+            "# cat=a; type=string; label=Mode: How to cache; type=1 caches all\nm = 0\n"
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("not shown: type=1 caches all", result.stdout)
+
+    def test_known_key_without_a_value_fails(self) -> None:
+        result = self.check("# cat=a; label=Show the title; type\nx = 0\n")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("not shown: type", result.stdout)
+
+    def test_every_cut_label_is_named(self) -> None:
+        line = "  // cat=a; type=string; label=A: b; c\n  x = 1\n"
+        result = self.check(f"group {{\n{line}{line}}}\n")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("ext_conf_template.txt:2: not shown: c", result.stdout)
+        self.assertIn("ext_conf_template.txt:4: not shown: c", result.stdout)
+
+    def test_complete_labels_pass(self) -> None:
+        result = self.check(
+            "# A note for developers; TYPO3 shows it nowhere\n"
+            "# cat=a; type=options[One=1,Two=2]; label=Mode: One or two.;\n"
+            "mode = 1; 2\n"
+            "# label=LLL:EXT:demo/locallang.xlf:x; cat=b; type=string\n"
+            "x = 1\n"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout, "")
+
+    def test_label_without_a_setting_below_it_passes(self) -> None:
+        label = "# cat=a; type=string; label=Old: first; second\n"
+        for rest in ("#y = 1\n", "#y = 1\n\nz = 1\n", "\nz = 1\n", ""):
+            with self.subTest(rest=rest):
+                result = self.check(label + rest)
+                self.assertEqual(result.returncode, 0, result.stdout)
+        result = self.check(f"group {{\n{label}}}\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_extension_without_settings_passes(self) -> None:
+        self.assertEqual(self.check(None).returncode, 0)
 
 
 class VerifyHarnessTest(TempDirTestCase):
