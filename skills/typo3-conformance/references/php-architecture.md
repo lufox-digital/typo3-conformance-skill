@@ -698,6 +698,53 @@ return [
 ];
 ```
 
+### Anchors at the Site Resolver and the eID Handler
+
+TYPO3 13.4 and 14.3 declare no order between `typo3/cms-frontend/site` and
+`typo3/cms-frontend/eid`. The site resolver runs first only because of the way the
+sorter resolves the other anchors, so an extension can turn the two around. eID
+scripts then run without the request attribute `site`. nr_passkeys_be 1.2.0 to
+1.4.0 did this with one middleware, and the passkey login over eID answered 500.
+
+Results of the `DependencyOrderingService` of TYPO3 13.4.42 and 14.3.14, with the
+middlewares of the Core and one of an extension:
+
+| Anchors of the extension | First of the two |
+|---|---|
+| `before` eID, and `after` names neither site nor a middleware that runs behind it | **eID handler** |
+| `after` eID and `before` site | **eID handler** |
+| `before` site and eID | site resolver |
+| `after` site and `before` eID | site resolver |
+| only `before` site, only `after` site, or only `after` eID | site resolver |
+
+```php
+// ❌ Wrong: both move the eID handler in front of the site resolver
+'before' => ['typo3/cms-frontend/eid'],
+
+'after'  => ['typo3/cms-frontend/eid'],
+'before' => ['typo3/cms-frontend/site'],
+
+// ✅ Right: runs in front of both
+'before' => ['typo3/cms-frontend/site', 'typo3/cms-frontend/eid'],
+
+// ✅ Right: runs between them, for a middleware that needs the site
+'after'  => ['typo3/cms-frontend/site'],
+'before' => ['typo3/cms-frontend/eid'],
+```
+
+`scripts/check-architecture.sh` warns about the two wrong forms. It reads
+`Configuration/RequestMiddlewares.php` without executing it and says "not checked"
+when a key or an anchor of the frontend stack is no string literal, such as a
+variable, a constant or a spread array. It reads only entries inside a literal
+`'frontend' => [...]`. For a stack that is assigned step by step, spread at the top
+level or loaded from another file, a ✅ proves nothing; compare the sorted stack
+instead.
+
+An anchor can also turn around other middlewares that have no declared order, in
+the backend stack too. To see it, compare the sorted stack with and without the
+extension in every supported TYPO3 version. The Configuration module of the system
+extension `lowlevel` lists it under "HTTP Middlewares (PSR-15)".
+
 ## Extbase Architecture
 
 ### Domain Models
