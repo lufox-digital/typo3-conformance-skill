@@ -791,6 +791,15 @@ class CutSettingLabelTest(TempDirTestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(result.stdout, "")
 
+    def test_label_without_a_setting_below_it_passes(self) -> None:
+        label = "# cat=a; type=string; label=Old: first; second\n"
+        for rest in ("#y = 1\n", "#y = 1\n\nz = 1\n", "\nz = 1\n", ""):
+            with self.subTest(rest=rest):
+                result = self.check(label + rest)
+                self.assertEqual(result.returncode, 0, result.stdout)
+        result = self.check(f"group {{\n{label}}}\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_extension_without_settings_passes(self) -> None:
         self.assertEqual(self.check(None).returncode, 0)
 
