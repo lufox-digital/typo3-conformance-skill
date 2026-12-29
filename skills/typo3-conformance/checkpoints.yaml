@@ -422,6 +422,40 @@ mechanical:
     severity: warning
     desc: "A label in ext_conf_template.txt must not contain ';': TYPO3 does not show the text after it and gives no message"
 
+  # Predicts: a reader who follows the installation text and gets "The command
+  # "extension:activate" does not exist" or "There are no commands defined in
+  # the "database" namespace". TYPO3 13.4 and 14.3 switch extension:activate and
+  # extension:deactivate off in a Composer installation, the only one that has
+  # vendor/bin/typo3; extension:install and extension:uninstall are aliases of
+  # them. database:updateschema comes from helhum/typo3-console, so it passes when
+  # composer.json requires that package or the same file names it; a requirement
+  # that only another page of the manual names is not seen. Changelogs,
+  # release notes and decision records are not read: they tell history. A text
+  # that warns against one of the commands passes when it names the command
+  # without the binary in front of it.
+  # Calibration: retire when TYPO3 offers the commands in Composer mode.
+  - id: TC-196
+    name: documented-commands-exist
+    type: command
+    pattern: |
+      paths=()
+      for p in README.md README.rst INSTALL.md Documentation; do [ -e "$p" ] && paths+=("$p"); done
+      [ "${#paths[@]}" -eq 0 ] && exit 0
+      docs() { grep -rnHE --include='*.md' --include='*.rst' --exclude-dir={[Aa][Dd][Rr],Decisions,[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg],ReleaseNotes} --exclude={[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg].*,ReleaseNotes.*,ADR-*} -e "$1" "${paths[@]}"; }
+      violations=0
+      if docs '((vendor|[.]Build)/bin/|ddev ([a-z]+ )?)typo3 +extension:((de)?activate|(un)?install)'; then violations=1; fi
+      jq -e '.require["helhum/typo3-console"]' composer.json >/dev/null 2>&1 && exit "$violations"
+      while IFS= read -r hit; do
+        [ -z "$hit" ] && continue
+        grep -qiE 'typo3[-_ ]console' "${hit%%:*}" && continue
+        printf '%s\n' "$hit"
+        violations=1
+      done <<<"$(docs 'typo3 +database:updateschema')"
+      exit "$violations"
+    severity: warning
+    desc: "README and manual must not name commands that a Composer installation of TYPO3 does not have: extension:activate, extension:deactivate, their aliases extension:install and extension:uninstall, and database:updateschema. A text that warns against one of them names it without vendor/bin/typo3. Write 'extension:setup' (one extension: 'extension:setup -e <key>') to install and to update the database, and 'composer remove' to uninstall"
+    tags: [documentation, installation, cli]
+
   - id: TC-26
     type: regex
     target: composer.json
