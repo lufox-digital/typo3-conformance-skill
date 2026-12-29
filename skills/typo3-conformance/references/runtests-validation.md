@@ -36,8 +36,8 @@ if ! [[ ${PHP_VERSION} =~ ^(X.X|X.X|X.X)$ ]]; then
 
 **Validation:**
 1. Read extension's composer.json `require.php` constraint
-2. Extract minimum PHP version (e.g., `^8.2` → minimum 8.2)
-3. Verify runTests.sh default matches minimum
+2. Extract the supported PHP versions (e.g., `~8.2.0 || ~8.3.0 || ~8.4.0` → 8.2, 8.3, 8.4). A caret goes further: `^8.2` supports every 8.x from 8.2 on
+3. Verify that the runTests.sh default is one of them. The newest is recommended for our own extensions. The minimum is fine too, the Tea extension uses it
 4. Verify version regex includes all supported versions
 
 **Example Check:**
@@ -45,15 +45,15 @@ if ! [[ ${PHP_VERSION} =~ ^(X.X|X.X|X.X)$ ]]; then
 ```bash
 # Extension composer.json
 "require": {
-    "php": "^8.2 || ^8.3 || ^8.4"
+    "php": "~8.2.0 || ~8.3.0 || ~8.4.0"
 }
 
 # runTests.sh SHOULD have:
-PHP_VERSION="8.2"  # ✅ Matches minimum
+PHP_VERSION="8.4"  # ✅ Newest supported version, recommended (8.2 and 8.3 are fine too)
 if ! [[ ${PHP_VERSION} =~ ^(8.2|8.3|8.4)$ ]]; then  # ✅ All supported
 
 # runTests.sh SHOULD NOT have:
-PHP_VERSION="7.4"  # ❌ Below minimum
+PHP_VERSION="7.4"  # ❌ Outside the supported range
 if ! [[ ${PHP_VERSION} =~ ^(7.4|8.0|8.1|8.2|8.3)$ ]]; then  # ❌ Includes unsupported
 ```
 
@@ -228,7 +228,7 @@ IMAGE_POSTGRES="docker.io/postgres:${DBMS_VERSION}-alpine"
 
 ```bash
 # Read composer.json
-cat composer.json | jq -r '.require.php'           # e.g., "^8.2 || ^8.3 || ^8.4"
+cat composer.json | jq -r '.require.php'           # e.g., "~8.2.0 || ~8.3.0 || ~8.4.0"
 cat composer.json | jq -r '.require."typo3/cms-core"'  # e.g., "^13.4"
 
 # Parse minimum versions
@@ -241,7 +241,7 @@ TARGET_TYPO3=$(echo "^13.4" | grep -oE '[0-9]+')  # 13
 ```bash
 # Check PHP version default (line ~318)
 grep '^PHP_VERSION=' Build/Scripts/runTests.sh
-# Expected: PHP_VERSION="8.2" (matches MIN_PHP)
+# Expected: a supported version, 8.2, 8.3 or 8.4 (recommended: the newest, 8.4)
 
 # Check TYPO3 version default (line ~315)
 grep '^TYPO3_VERSION=' Build/Scripts/runTests.sh
@@ -254,7 +254,7 @@ grep '^TYPO3_VERSION=' Build/Scripts/runTests.sh
 # Extract PHP version regex (line ~365)
 grep -A 2 'if ! \[\[ \${PHP_VERSION}' Build/Scripts/runTests.sh
 
-# Expected pattern for "^8.2 || ^8.3 || ^8.4":
+# Expected pattern for "~8.2.0 || ~8.3.0 || ~8.4.0":
 # ^(8.2|8.3|8.4)$
 
 # ❌ Outdated pattern:
@@ -299,7 +299,7 @@ echo "🔍 Validating Build/Scripts/runTests.sh against extension requirements..
 
 # Extract requirements
 MIN_PHP=$(jq -r '.require.php' composer.json | grep -oE '[0-9]+\.[0-9]+' | head -1)
-TARGET_TYPO3=$(jq -r '.require."typo3/cms-core"' composer.json | grep -oE '^[0-9]+' | head -1)
+TARGET_TYPO3=$(jq -r '.require."typo3/cms-core"' composer.json | grep -oE '[0-9]+' | head -1)
 EXT_KEY=$(jq -r '.extra."typo3/cms"."extension-key"' composer.json)
 
 echo "📋 Extension Requirements:"
@@ -308,14 +308,41 @@ echo "  TYPO3: ${TARGET_TYPO3}"
 echo "  Extension Key: ${EXT_KEY}"
 echo ""
 
-# Validate PHP version default
+# Does the Composer constraint allow this PHP version? 0 yes, 1 no, 2 a form that this function does not read
+php_allowed() { # VERSION CONSTRAINT
+    local version="$1" part parts
+    IFS='|' read -ra parts <<< "${2//||/|}"
+    for part in "${parts[@]}"; do
+        part="${part// /}"
+        if [[ ${part} =~ ^~([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then # ~8.2.0: only 8.2
+            [[ ${version} == "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" ]] && return 0
+        elif [[ ${part} =~ ^[~^]([0-9]+)\.([0-9]+)$ || ${part} =~ ^\^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then # ^8.2: 8.2 to 8.x
+            [[ ${version%%.*} == "${BASH_REMATCH[1]}" && ${version##*.} -ge ${BASH_REMATCH[2]} ]] && return 0
+        else
+            return 2
+        fi
+    done
+    return 1
+}
+
+# Validate PHP version default: every supported version is accepted
+PHP_CONSTRAINT=$(jq -r '.require.php' composer.json)
 RUNTESTS_PHP=$(grep '^PHP_VERSION=' Build/Scripts/runTests.sh | cut -d'"' -f2)
-if [ "${RUNTESTS_PHP}" != "${MIN_PHP}" ]; then
-    echo "❌ PHP version mismatch: runTests.sh uses ${RUNTESTS_PHP}, should be ${MIN_PHP}"
+# The regex of the script itself decides. Without one, runTests.sh accepts every version.
+PHP_REGEX=$(sed -nE 's/.*\$\{PHP_VERSION\} =~ ([^ ]+) \]\].*/\1/p' Build/Scripts/runTests.sh | head -1)
+allowed=0
+php_allowed "${RUNTESTS_PHP}" "${PHP_CONSTRAINT}" || allowed=$?
+if [ "${allowed}" -eq 2 ]; then
+    echo "⚠️ PHP version default ${RUNTESTS_PHP}: compare it with \"${PHP_CONSTRAINT}\" by hand"
+elif [ "${allowed}" -eq 1 ]; then
+    echo "❌ PHP version default ${RUNTESTS_PHP} is outside of \"${PHP_CONSTRAINT}\""
     exit 1
-else
-    echo "✅ PHP version default: ${RUNTESTS_PHP}"
 fi
+if [ -n "${PHP_REGEX}" ] && ! [[ ${RUNTESTS_PHP} =~ ${PHP_REGEX} ]]; then
+    echo "❌ runTests.sh refuses its own PHP version default ${RUNTESTS_PHP}: ${PHP_REGEX}"
+    exit 1
+fi
+[ "${allowed}" -ne 0 ] || echo "✅ PHP version default: ${RUNTESTS_PHP}"
 
 # Validate TYPO3 version default
 RUNTESTS_TYPO3=$(grep '^TYPO3_VERSION=' Build/Scripts/runTests.sh | cut -d'"' -f2)
@@ -351,7 +378,7 @@ echo "✅ runTests.sh validation complete"
 **runTests.sh Analysis:**
 
 - ✅ Script present and executable
-- ✅ PHP version default matches composer.json minimum (8.2)
+- ✅ PHP version default is a supported version (8.4)
 - ✅ TYPO3 version default matches target (13)
 - ✅ PHP version regex includes all supported versions (8.2, 8.3, 8.4)
 - ⚠️  Network name uses Tea extension default (cosmetic issue)
@@ -360,10 +387,10 @@ echo "✅ runTests.sh validation complete"
 
 **Or with issues:**
 
-- ❌ PHP version default (7.4) below extension minimum (8.2)
+- ❌ PHP version default (7.4) outside the supported range (8.2 to 8.4)
   - File: Build/Scripts/runTests.sh:318
   - Severity: High
-  - Fix: Change `PHP_VERSION="7.4"` to `PHP_VERSION="8.2"`
+  - Fix: Change `PHP_VERSION="7.4"` to `PHP_VERSION="8.4"`
 
 - ❌ TYPO3 version default (11) below extension target (13)
   - File: Build/Scripts/runTests.sh:315
@@ -384,7 +411,7 @@ echo "✅ runTests.sh validation complete"
 
 | Issue | Severity | Score Impact |
 |-------|----------|--------------|
-| PHP version default outdated | High | -3 points |
+| PHP version default outside the supported range | High | -3 points |
 | TYPO3 version default outdated | High | -3 points |
 | PHP version regex includes unsupported | Medium | -2 points |
 | Database versions EOL | Medium | -2 points |
@@ -399,7 +426,7 @@ echo "✅ runTests.sh validation complete"
 
 ```
 □ File exists and is executable
-□ PHP_VERSION default matches composer.json minimum
+□ PHP_VERSION default is a version that composer.json supports (recommended: the newest)
 □ TYPO3_VERSION default matches composer.json target
 □ PHP version regex matches composer.json constraint exactly
 □ TYPO3_VERSION regex includes supported versions only
