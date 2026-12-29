@@ -241,7 +241,7 @@ TARGET_TYPO3=$(echo "^13.4" | grep -oE '[0-9]+')  # 13
 ```bash
 # Check PHP version default (line ~318)
 grep '^PHP_VERSION=' Build/Scripts/runTests.sh
-# Expected: a supported version, 8.2 or 8.3 (recommended: the newest)
+# Expected: a supported version, 8.2, 8.3 or 8.4 (recommended: the newest, 8.4)
 
 # Check TYPO3 version default (line ~315)
 grep '^TYPO3_VERSION=' Build/Scripts/runTests.sh
@@ -299,7 +299,7 @@ echo "🔍 Validating Build/Scripts/runTests.sh against extension requirements..
 
 # Extract requirements
 MIN_PHP=$(jq -r '.require.php' composer.json | grep -oE '[0-9]+\.[0-9]+' | head -1)
-TARGET_TYPO3=$(jq -r '.require."typo3/cms-core"' composer.json | grep -oE '^[0-9]+' | head -1)
+TARGET_TYPO3=$(jq -r '.require."typo3/cms-core"' composer.json | grep -oE '[0-9]+' | head -1)
 EXT_KEY=$(jq -r '.extra."typo3/cms"."extension-key"' composer.json)
 
 echo "📋 Extension Requirements:"
@@ -308,17 +308,41 @@ echo "  TYPO3: ${TARGET_TYPO3}"
 echo "  Extension Key: ${EXT_KEY}"
 echo ""
 
+# Does the Composer constraint allow this PHP version? 0 yes, 1 no, 2 a form that this function does not read
+php_allowed() { # VERSION CONSTRAINT
+    local version="$1" part parts
+    IFS='|' read -ra parts <<< "${2//||/|}"
+    for part in "${parts[@]}"; do
+        part="${part// /}"
+        if [[ ${part} =~ ^~([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then # ~8.2.0: only 8.2
+            [[ ${version} == "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" ]] && return 0
+        elif [[ ${part} =~ ^[~^]([0-9]+)\.([0-9]+)$ || ${part} =~ ^\^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then # ^8.2: 8.2 to 8.x
+            [[ ${version%%.*} == "${BASH_REMATCH[1]}" && ${version##*.} -ge ${BASH_REMATCH[2]} ]] && return 0
+        else
+            return 2
+        fi
+    done
+    return 1
+}
+
 # Validate PHP version default: every supported version is accepted
+PHP_CONSTRAINT=$(jq -r '.require.php' composer.json)
 RUNTESTS_PHP=$(grep '^PHP_VERSION=' Build/Scripts/runTests.sh | cut -d'"' -f2)
-ALLOWED_PHP=$(grep -oE '\$\{PHP_VERSION\} =~ \^\([0-9.|]+\)' Build/Scripts/runTests.sh | grep -oE '[0-9]+\.[0-9]+' | sort -Vu)
-LOWER_PHP=$(printf '%s\n' "${MIN_PHP}" "${RUNTESTS_PHP}" | sort -V | head -1)
-# A runTests.sh without a version regex accepts every version: compare the minimum only
-if [ "${LOWER_PHP}" != "${MIN_PHP}" ] || { [ -n "${ALLOWED_PHP}" ] && ! grep -qxF "${RUNTESTS_PHP}" <<< "${ALLOWED_PHP}"; }; then
-    echo "❌ PHP version default outside the supported range: ${RUNTESTS_PHP} (minimum ${MIN_PHP}, accepted by the script: ${ALLOWED_PHP//$'\n'/ })"
+# The regex of the script itself decides. Without one, runTests.sh accepts every version.
+PHP_REGEX=$(sed -nE 's/.*\$\{PHP_VERSION\} =~ ([^ ]+) \]\].*/\1/p' Build/Scripts/runTests.sh | head -1)
+allowed=0
+php_allowed "${RUNTESTS_PHP}" "${PHP_CONSTRAINT}" || allowed=$?
+if [ "${allowed}" -eq 2 ]; then
+    echo "⚠️ PHP version default ${RUNTESTS_PHP}: compare it with \"${PHP_CONSTRAINT}\" by hand"
+elif [ "${allowed}" -eq 1 ]; then
+    echo "❌ PHP version default ${RUNTESTS_PHP} is outside of \"${PHP_CONSTRAINT}\""
     exit 1
-else
-    echo "✅ PHP version default: ${RUNTESTS_PHP}"
 fi
+if [ -n "${PHP_REGEX}" ] && ! [[ ${RUNTESTS_PHP} =~ ${PHP_REGEX} ]]; then
+    echo "❌ runTests.sh refuses its own PHP version default ${RUNTESTS_PHP}: ${PHP_REGEX}"
+    exit 1
+fi
+[ "${allowed}" -ne 0 ] || echo "✅ PHP version default: ${RUNTESTS_PHP}"
 
 # Validate TYPO3 version default
 RUNTESTS_TYPO3=$(grep '^TYPO3_VERSION=' Build/Scripts/runTests.sh | cut -d'"' -f2)
