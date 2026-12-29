@@ -838,6 +838,8 @@ class DocumentedCommandsTest(TempDirTestCase):
             "ddev typo3 extension:activate demo",
             "ddev exec typo3 extension:activate demo",
             "ddev typo3 database:updateschema",
+            "vendor/bin/typo3\textension:activate demo",
+            "vendor/bin/typo3\tdatabase:updateschema",
         ):
             with self.subTest(command=command):
                 result = self.check({"README.md": f"{command}\n"})
@@ -862,6 +864,11 @@ class DocumentedCommandsTest(TempDirTestCase):
             {"README.md": readme, "composer.json": required},
             {"README.md": f"With typo3-console installed:\n{readme}"},
             {"README.md": f"With TYPO3 Console installed:\n{readme}"},
+            {
+                "Documentation/Install:Guide.rst": (
+                    f"With TYPO3 Console installed:\n{readme}"
+                )
+            },
         ):
             with self.subTest(files=files):
                 result = self.check({"composer.json": "{}\n", **files})
@@ -896,6 +903,8 @@ class DocumentedCommandsTest(TempDirTestCase):
                 "Documentation/Changelog.rst": text,
                 "Documentation/CHANGELOG.md": text,
                 "Documentation/ReleaseNotes.rst": text,
+                "Documentation/decisions/0001.rst": text,
+                "Documentation/releasenotes/1.0.rst": text,
                 "Documentation/ReleaseNotes/1.0.rst": text,
             }
         )

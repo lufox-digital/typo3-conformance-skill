@@ -441,16 +441,17 @@ mechanical:
       paths=()
       for p in README.md README.rst INSTALL.md Documentation; do [ -e "$p" ] && paths+=("$p"); done
       [ "${#paths[@]}" -eq 0 ] && exit 0
-      docs() { grep -rnHE --include='*.md' --include='*.rst' --exclude-dir={[Aa][Dd][Rr],Decisions,[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg],ReleaseNotes} --exclude={[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg].*,ReleaseNotes.*,ADR-*} -e "$1" "${paths[@]}"; }
+      docs() { grep -rE --include='*.md' --include='*.rst' --exclude-dir={[Aa][Dd][Rr],[Dd]ecisions,[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg],[Rr]elease[Nn]otes} --exclude={[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg].*,[Rr]elease[Nn]otes.*,ADR-*} "$@" "${paths[@]}"; }
       violations=0
-      if docs '((vendor|[.]Build)/bin/|ddev ([a-z]+ )?)typo3 +extension:((de)?activate|(un)?install)'; then violations=1; fi
+      if docs -nH -e '((vendor|[.]Build)/bin/|ddev ([a-z]+ )?)typo3[[:blank:]]+extension:((de)?activate|(un)?install)'; then violations=1; fi
       jq -e '.require["helhum/typo3-console"]' composer.json >/dev/null 2>&1 && exit "$violations"
-      while IFS= read -r hit; do
-        [ -z "$hit" ] && continue
-        grep -qiE 'typo3[-_ ]console' "${hit%%:*}" && continue
-        printf '%s\n' "$hit"
+      schema='typo3[[:blank:]]+database:updateschema'
+      while IFS= read -r file; do
+        [ -z "$file" ] && continue
+        grep -qiE 'typo3[-_ ]console' "$file" && continue
+        grep -nHE "$schema" "$file"
         violations=1
-      done <<<"$(docs 'typo3 +database:updateschema')"
+      done <<<"$(docs -l -e "$schema")"
       exit "$violations"
     severity: warning
     desc: "README and manual must not name commands that a Composer installation of TYPO3 does not have: extension:activate, extension:deactivate, their aliases extension:install and extension:uninstall, and database:updateschema. A text that warns against one of them names it without vendor/bin/typo3. Write 'extension:setup' (one extension: 'extension:setup -e <key>') to install and to update the database, and 'composer remove' to uninstall"
