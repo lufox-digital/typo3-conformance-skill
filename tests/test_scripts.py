@@ -804,6 +804,116 @@ class CutSettingLabelTest(TempDirTestCase):
         self.assertEqual(self.check(None).returncode, 0)
 
 
+class DocumentedCommandsTest(TempDirTestCase):
+    """Checkpoint TC-196: documented commands that TYPO3 does not offer."""
+
+    def check(self, files: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        for name, text in files.items():
+            write(self.tmp / name, text)
+        script = self.tmp / "checkpoint.sh"
+        write(script, checkpoint_command("TC-196"))
+        return run(script, cwd=self.tmp)
+
+    def test_released_installation_text_fails(self) -> None:
+        # README of netresearch/contexts and manual of netresearch/nr-landingpage.
+        result = self.check(
+            {
+                "README.md": "vendor/bin/typo3 extension:activate contexts\n",
+                "Documentation/Installation/Index.rst": (
+                    ".. code-block:: bash\n\n"
+                    "   vendor/bin/typo3 database:updateschema\n"
+                ),
+            }
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("README.md:1:", result.stdout)
+        self.assertIn("Documentation/Installation/Index.rst:3:", result.stdout)
+
+    def test_each_command_fails_alone(self) -> None:
+        for command in (
+            "vendor/bin/typo3 extension:activate demo",
+            "vendor/bin/typo3 extension:deactivate demo",
+            "vendor/bin/typo3 extension:install demo",
+            ".Build/bin/typo3 extension:activate demo",
+            "ddev typo3 extension:activate demo",
+            "ddev exec typo3 extension:activate demo",
+            "ddev typo3 database:updateschema",
+            "vendor/bin/typo3\textension:activate demo",
+            "vendor/bin/typo3\tdatabase:updateschema",
+        ):
+            with self.subTest(command=command):
+                result = self.check({"README.md": f"{command}\n"})
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(command, result.stdout)
+
+    def test_command_that_typo3_offers_passes(self) -> None:
+        for command in (
+            "vendor/bin/typo3 extension:setup",
+            "typo3/sysext/core/bin/typo3 extension:activate demo",
+            "The command extension:activate does not exist with Composer.",
+        ):
+            with self.subTest(command=command):
+                result = self.check({"README.md": f"{command}\n"})
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(result.stdout, "")
+
+    def test_schema_command_passes_with_typo3_console(self) -> None:
+        readme = "vendor/bin/typo3 database:updateschema\n"
+        required = '{"require": {"helhum/typo3-console": "^8.2"}}\n'
+        for files in (
+            {"README.md": readme, "composer.json": required},
+            {"README.md": f"With typo3-console installed:\n{readme}"},
+            {"README.md": f"With TYPO3 Console installed:\n{readme}"},
+            {
+                "Documentation/Install:Guide.rst": (
+                    f"With TYPO3 Console installed:\n{readme}"
+                )
+            },
+        ):
+            with self.subTest(files=files):
+                result = self.check({"composer.json": "{}\n", **files})
+                self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_typo3_console_for_development_does_not_reach_the_site(self) -> None:
+        result = self.check(
+            {
+                "README.md": "vendor/bin/typo3 database:updateschema\n",
+                "composer.json": '{"require-dev": {"helhum/typo3-console": "^8.2"}}\n',
+            }
+        )
+        self.assertEqual(result.returncode, 1, result.stdout)
+
+    def test_typo3_console_does_not_excuse_extension_activate(self) -> None:
+        result = self.check(
+            {
+                "README.md": "vendor/bin/typo3 extension:activate demo\n",
+                "composer.json": '{"require": {"helhum/typo3-console": "^8.2"}}\n',
+            }
+        )
+        self.assertEqual(result.returncode, 1, result.stdout)
+
+    def test_history_passes(self) -> None:
+        text = "vendor/bin/typo3 database:updateschema\n"
+        result = self.check(
+            {
+                "Documentation/Adr/Adr018.rst": text,
+                "Documentation/adr/0001.rst": text,
+                "Documentation/Developer/ADR-001.rst": text,
+                "Documentation/ChangeLog/Index.rst": text,
+                "Documentation/Changelog.rst": text,
+                "Documentation/CHANGELOG.md": text,
+                "Documentation/ReleaseNotes.rst": text,
+                "Documentation/decisions/0001.rst": text,
+                "Documentation/releasenotes/1.0.rst": text,
+                "Documentation/ReleaseNotes/1.0.rst": text,
+            }
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_extension_without_documentation_passes(self) -> None:
+        self.assertEqual(self.check({}).returncode, 0)
+
+
 class VerifyHarnessTest(TempDirTestCase):
     script = ROOT / "scripts" / "verify-harness.sh"
 
