@@ -52,6 +52,9 @@ return RectorConfig::configure()
         Typo3LevelSetList::UP_TO_TYPO3_13, // NOT UP_TO_TYPO3_14
         Typo3SetList::CODE_QUALITY,
         Typo3SetList::GENERAL,
+    ])
+    ->withSkip([
+        \Ssch\TYPO3Rector\Notifications\Christmas2026::class, // donation notice, ends the run with exit code 1
     ]);
 ```
 

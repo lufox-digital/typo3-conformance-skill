@@ -281,6 +281,9 @@ Rector automates the majority of breaking changes between TYPO3 versions:
 ->withSets([
     Typo3LevelSetList::UP_TO_TYPO3_12,  // Applies all migrations up to TYPO3 12
 ])
+->withSkip([
+    \Ssch\TYPO3Rector\Notifications\Christmas2026::class,  // a donation notice, ends the run with exit code 1
+])
 ```
 
 Available migration sets:
@@ -315,13 +318,13 @@ Rector will automatically update your `ext_emconf.php` during the next run, ensu
 
 **PHPUnit Modernization**
 
-The PHPUnit set modernizes test code to current best practices. Note that TYPO3 v13 and v14.3 LTS ship with `typo3/testing-framework:^9.5`, which accepts PHPUnit `^11.2.5 || ^12.1.2 || ^13.0.2` — so this set delivers you from PHPUnit 9/10-era syntax into the 11/12/13-compatible space:
+The PHPUnit rules modernize test code to current best practices. Note that TYPO3 v13 and v14.3 LTS ship with `typo3/testing-framework:^9.5`, which accepts PHPUnit `^11.2.5 || ^12.1.2 || ^13.0.2` — so these rules take you from PHPUnit 9/10-era syntax into the 11/12/13-compatible space:
 
 ```php
-->withSets([
-    PHPUnitSetList::PHPUNIT_100,  // PHPUnit 10+ syntax (forward-compatible with 11/12/13)
-])
+->withComposerBased(phpunit: true)  // Rector 2: all rules for the installed PHPUnit version
 ```
+
+Rector 1 has no `withComposerBased()`; load `PHPUnitSetList::PHPUNIT_100` with `withSets()` there. From Rector 2.6.2 on that constant does not exist, and a config that names it stops with `Undefined constant`.
 
 Transformations include:
 - `@expectedException` annotations → `$this->expectException()`
@@ -439,6 +442,9 @@ return RectorConfig::configure()
     ->withConfiguredRule(ExtEmConfRector::class, [
         ExtEmConfRector::PHP_VERSION_CONSTRAINT => '8.2.0-8.5.99',
         ExtEmConfRector::TYPO3_VERSION_CONSTRAINT => '12.4.0-12.4.99',
+    ])
+    ->withSkip([
+        \Ssch\TYPO3Rector\Notifications\Christmas2026::class,  // Keep: a donation notice that ends the run with exit code 1
     ]);
 ```
 

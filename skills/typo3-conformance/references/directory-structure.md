@@ -667,6 +667,7 @@ declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
 use Rector\ValueObject\PhpVersion;
+use Ssch\TYPO3Rector\Notifications\Christmas2026;
 use Ssch\TYPO3Rector\Set\Typo3LevelSetList;
 
 return RectorConfig::configure()
@@ -675,9 +676,14 @@ return RectorConfig::configure()
         __DIR__ . '/../../Tests/',
     ])
     ->withPhpVersion(PhpVersion::PHP_82)
-    ->withPhpSets(true)
+    ->withPhpSets(php82: true)
     ->withSets([
         Typo3LevelSetList::UP_TO_TYPO3_13,
+    ])
+    ->withSkip([
+        // Prints a donation notice and ends the run with exit code 1
+        // (ssch/typo3-rector 2.16.0 and 3.19.0)
+        Christmas2026::class,
     ]);
 ```
 
