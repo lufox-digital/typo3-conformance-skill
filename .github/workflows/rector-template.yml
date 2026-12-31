@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Lufox Digital GmbH
+name: Rector Template
+
+# Runs skills/typo3-conformance/assets/Build/rector/rector.php with the newest Rector, through the
+# skill-repo-skill reusable. Weekly, because a Rector release that removes or
+# empties a set breaks the template without a change in this repository.
+
+on:
+  schedule:
+    - cron: '23 5 * * 3'
+  pull_request:
+    paths:
+      - skills/typo3-conformance/assets/Build/rector/rector.php
+      - .github/workflows/rector-template.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rector-template:
+    uses: lufox-digital/skill-repo-skill/.github/workflows/rector-template.yml@main
+    permissions:
+      contents: read
+    with:
+      template: skills/typo3-conformance/assets/Build/rector/rector.php
+      target: Build/rector/rector.php
