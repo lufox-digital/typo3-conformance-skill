@@ -772,5 +772,33 @@
         "Rename the extension key to image_optimization and update the TER listing in the web form."
       ]
     }
+  },
+  {
+    "name": "published-version-installable",
+    "prompt": "A user says that composer require vendor/my-extension fails on PHP 8.2 with a security advisory message, although we changed nothing since the last release and composer.json allows ^8.2. How do I check this and what is the repair?",
+    "assertions": [
+      {
+        "type": "content_regex",
+        "value": "platform",
+        "description": "Sets the PHP version through config.platform"
+      },
+      {
+        "type": "content_regex",
+        "value": "--dry-run",
+        "description": "Asks Composer in an empty project without an installation"
+      },
+      {
+        "type": "content_regex",
+        "value": "(new|patch|minor|next) release",
+        "description": "Names a new release as the repair"
+      }
+    ],
+    "samples": {
+      "passing": "Run composer require --dry-run in an empty directory with config.platform.php set to each PHP version you support. Composer 2.9 and later refuse a dependency version with a security advisory, and the fixed version can need a newer PHP. The repair is a new release that requires the fixed dependency and names the PHP versions that are left.",
+      "failing": [
+        "Tell the user to set policy.advisories.block to false, then the installation works again.",
+        "Use config.platform.php and composer require --dry-run to reproduce the last release failure. Set policy.advisories.block to false to repair it."
+      ]
+    }
   }
 ]
