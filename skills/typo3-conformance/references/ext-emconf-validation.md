@@ -387,6 +387,35 @@ The lists differ in both directions. One cause of a version that only TER has: P
   empty).
   It resolves only when the root project configures another repository (VCS, Composer, package) that has it.
 
+### Can the published version still be installed?
+
+A release can stop being installable without a change in its own repository. Composer 2.9 and later
+refuse package versions with a security advisory, and a new version of a dependency can drop a PHP
+version. Ask Composer for each PHP version that the extension supports. Run `composer --version` first:
+below 2.9, an `ok` says nothing about advisories.
+
+```bash
+PACKAGE=<vendor/package> CONSTRAINT='<version of the extension, for example 13.1.1>'
+for php in 8.2.99 8.3.99 8.4.99 8.5.99; do    # one for each PHP minor version that composer.json allows
+  dir=$(mktemp -d)
+  printf '{"config":{"platform":{"php":"%s"},"allow-plugins":false}}' "$php" > "$dir/composer.json"
+  if out=$(composer --working-dir="$dir" --no-interaction --no-ansi require --dry-run \
+      --ignore-platform-req='ext-*' "$PACKAGE:$CONSTRAINT" 2>&1); then
+    echo "PHP $php: ok, $(grep -oE "Locking $PACKAGE \([^)]*\)" <<<"$out")"
+  else
+    grep -E '^ +- ' <<<"$out" && echo "PHP $php: NOT INSTALLABLE, reasons above" || echo "PHP $php: no verdict: $out"
+  fi
+done
+```
+
+`--ignore-platform-req='ext-*'` leaves out PHP extensions that your computer lacks.
+
+Measured on 2026-12-31 with Composer 2.11.4: `netresearch/nr-saml-auth` 13.1.1 names PHP 8.2, but Composer
+finds no set of packages for it. `onelogin/php-saml` 4.6.0 needs a version of `robrichards/xmlseclibs` with
+an advisory, and 4.7.0 needs PHP 8.3. On PHP 8.3 the same release installs. The repair is a release
+that requires the fixed dependency and names the PHP versions that are left, not a setting that
+ignores the advisory.
+
 ---
 
 ## Synchronization with composer.json
