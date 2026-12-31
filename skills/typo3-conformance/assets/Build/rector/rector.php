@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * This configuration enables:
  * - Automated TYPO3 migrations (version upgrades)
- * - PHP modernization (up to PHP 8.1+)
+ * - PHP modernization (up to the minimum PHP version of the extension)
  * - PHPUnit test modernization
  * - Code quality improvements
  * - ExtEmConf automatic maintenance
@@ -25,6 +25,7 @@ use Rector\ValueObject\PhpVersion;
 use Ssch\TYPO3Rector\CodeQuality\General\ConvertImplicitVariablesToExplicitGlobalsRector;
 use Ssch\TYPO3Rector\CodeQuality\General\ExtEmConfRector;
 use Ssch\TYPO3Rector\Configuration\Typo3Option;
+use Ssch\TYPO3Rector\Notifications\Christmas2026;
 use Ssch\TYPO3Rector\Set\Typo3LevelSetList;
 use Ssch\TYPO3Rector\Set\Typo3SetList;
 use Ssch\Typo3RectorTestingFramework\Set\TYPO3TestingFrameworkSetList;
@@ -40,10 +41,8 @@ return RectorConfig::configure()
     ])
     // Minimum PHP version your extension supports
     ->withPhpVersion(PhpVersion::PHP_82)
-    // Enable all PHP sets for modernization
-    ->withPhpSets(
-        true
-    )
+    // PHP rules up to the same version, adjust both lines together
+    ->withPhpSets(php82: true)
     // Note: We're enabling specific sets by default.
     // You can temporarily enable more sets as needed for larger refactorings.
     ->withSets([
@@ -51,11 +50,14 @@ return RectorConfig::configure()
         // SetList::CODE_QUALITY,
         // SetList::CODING_STYLE,
         // SetList::DEAD_CODE,
-        // SetList::EARLY_RETURN,
         // SetList::TYPE_DECLARATION,
 
         // PHPUnit Sets - modernize tests
-        PHPUnitSetList::PHPUNIT_100,
+        // Not PHPUNIT_100: from Rector 2.6.2 on, no set for a single PHPUnit version exists.
+        // With Rector 2, add ->withComposerBased(phpunit: true) below withSets():
+        // it loads all rules for the installed PHPUnit version.
+        // With Rector 1, load PHPUnitSetList::PHPUNIT_100 here as well.
+        PHPUnitSetList::ANNOTATIONS_TO_ATTRIBUTES,
         // PHPUnitSetList::PHPUNIT_CODE_QUALITY,
 
         // TYPO3 Sets - CRITICAL for TYPO3 migrations
@@ -90,6 +92,10 @@ return RectorConfig::configure()
     ])
     // Skip specific rules if they cause issues
     ->withSkip([
+        // Not a migration: prints a donation notice and ends the run with exit code 1
+        // (ssch/typo3-rector 2.16.0 and 3.19.0)
+        Christmas2026::class,
+
         // Example: Skip specific rules
         // ExplicitBoolCompareRector::class,
         // SwitchNegatedTernaryRector::class,

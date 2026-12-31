@@ -39,8 +39,13 @@ return RectorConfig::configure()
         Typo3LevelSetList::UP_TO_TYPO3_12,  // NOT UP_TO_TYPO3_13!
         Typo3SetList::CODE_QUALITY,
         Typo3SetList::GENERAL,
+    ])
+    ->withSkip([
+        \Ssch\TYPO3Rector\Notifications\Christmas2026::class, // donation notice, ends the run with exit code 1
     ]);
 ```
+
+Skip `Ssch\TYPO3Rector\Notifications\Christmas2026` in every config that loads a `Typo3LevelSetList`. `ssch/typo3-rector` 2.16.0 and 3.19.0 register this rule in each of these sets. It changes no code: it prints a donation notice and ends the run with exit code 1, also with `--dry-run`. Rector ignores the entry when the installed version does not have the class.
 
 Load the PHP rules with `withPhpSets()`, never with `LevelSetList::UP_TO_PHP_*`. From Rector 2.9.7 on, every one of these constants points to an empty set: the run passes, prints only the warning `The "LevelSetList::UP_TO_PHP_*" sets are deprecated and no longer contain any rules`, and checks no PHP rule. A config written as a closure (`static function (RectorConfig $rectorConfig)`) loads them with `(RectorConfig::configure()->withPhpSets(php82: true))($rectorConfig);`.
 
